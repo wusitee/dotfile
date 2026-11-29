@@ -2,8 +2,7 @@
 # Two-way text clipboard sync between this laptop and dorm-dev over SSH, so
 # Ctrl+V works across the Moonlight stream. Moonlight's own paste types text
 # as Ctrl+Shift+U Unicode sequences, which most Linux apps do not accept.
-# Entries marked by password managers (x-kde-passwordManagerHint) stay local;
-# this needs wl-clipboard 2.3 or later on both machines for CLIPBOARD_STATE.
+# Entries marked by password managers (x-kde-passwordManagerHint) stay local.
 # Remote commands are built locally and expanded by dorm-dev's shell.
 # shellcheck disable=SC2016,SC2029
 set -u
@@ -19,66 +18,99 @@ mkdir -p "$state"
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=30
           -o ControlMaster=auto -o "ControlPath=$state/ssh" -o ControlPersist=10m)
 remote_env='export XDG_RUNTIME_DIR=/run/user/$(id -u); for s in "$XDG_RUNTIME_DIR"/wayland-[0-9]; do [ -S "$s" ] && export WAYLAND_DISPLAY=${s##*/}; done'
+# Copy as plain text so wl-copy does not infer a type such as text/html.
+text_type='text/plain;charset=utf-8'
 
-# Each side's watcher sees the copy the other direction just made. These files
-# hold the hash of that one expected echo, so it is skipped once and a later
-# copy of the same text still syncs.
+# Each side decides what to send from wl-paste --watch's CLIPBOARD_STATE, which
+# describes the same offer as the data. wl-clipboard 2.3 added the sensitive
+# state; older releases report password-manager entries as data, so both
+# machines must have 2.3 or later. Exit status 78 stops the service restarting.
+min_version=2.3
+version_ok='v=$(wl-paste --version 2>/dev/null | sed -n "1s/^wl-clipboard //p"); [ -n "$v" ] && printf "%s\n" '"$min_version"' "$v" | sort -VC'
+
+# Each side's watcher also sees the copies the other direction makes. These
+# files queue the hashes of those expected echoes, oldest first.
 expect_local=$state/expect-local
 expect_remote=$state/expect-remote
+lock=$state/lock
+started=$state/started
 ready=$state/ready
 
-# Succeed, and forget the hash, if $2 is the echo expected in file $1.
-consume() {
-    [[ $2 == "$(cat "$1" 2>/dev/null)" ]] && rm -f "$1"
+# Queue hash $2 in file $1.
+expect() {
+    ( flock 9; printf '%s\n' "$2" >> "$1" ) 9>"$lock"
 }
 
-# Send one laptop clipboard offer (stdin) to dorm-dev. Run by wl-paste --watch,
-# whose CLIPBOARD_STATE describes the same offer as stdin; anything but plain
-# data, including password-manager entries (sensitive), stays local.
+# Succeed if hash $2 is queued in file $1, dropping it and the older entries:
+# echoes arrive in order, so an older one still queued was missed.
+consume() {
+    ( flock 9
+      n=$(grep -nxF -m1 -- "$2" "$1" 2>/dev/null | cut -d: -f1)
+      [[ -n $n ]] && sed -i "1,${n}d" "$1"
+    ) 9>"$lock"
+}
+
+# Drop the newest copy of hash $2 from file $1 after a failed copy.
+forget() {
+    ( flock 9
+      n=$(grep -nxF -- "$2" "$1" 2>/dev/null | tail -n 1 | cut -d: -f1)
+      [[ -z $n ]] || sed -i "${n}d" "$1"
+    ) 9>"$lock"
+}
+
+# End the whole sync so systemd restarts it; wl-paste ignores a failed command.
+fail() {
+    echo "$1" >&2
+    kill -TERM "$DORM_DEV_CLIPBOARD_PID" 2>/dev/null
+    exit 1
+}
+
+# Send one laptop clipboard offer (stdin) to dorm-dev. Run by wl-paste --watch;
+# anything but plain data, including password-manager entries, stays local.
 push() {
-    local tmp sum status=0
-    if [[ ${CLIPBOARD_STATE:-} == data ]]; then
-        tmp=$(mktemp "$state/push.XXXXXX")
-        cat > "$tmp"
-        sum=$(sha256sum < "$tmp")
-        if [[ -s $tmp ]] && ! consume "$expect_local" "$sum"; then
-            printf '%s\n' "$sum" > "$expect_remote"
-            if ! ssh "${ssh_opts[@]}" "$host" "$remote_env; wl-copy >/dev/null 2>&1" < "$tmp"; then
-                rm -f "$expect_remote"
-                status=1
-            fi
-        fi
-        rm -f "$tmp"
-    else
+    local tmp sum
+    touch "$started"
+    if [[ ${CLIPBOARD_STATE:-} != data ]]; then
         cat > /dev/null
+        touch "$ready"
+        return
     fi
+    tmp=$(mktemp "$state/push.XXXXXX")
+    cat > "$tmp"
+    sum=$(sha256sum < "$tmp")
+    if [[ -s $tmp ]] && ! consume "$expect_local" "$sum"; then
+        expect "$expect_remote" "$sum"
+        if ! ssh "${ssh_opts[@]}" "$host" "$remote_env; wl-copy --type '$text_type' >/dev/null 2>&1" < "$tmp"; then
+            forget "$expect_remote" "$sum"
+            rm -f "$tmp"
+            fail 'Sending the clipboard to dorm-dev failed.'
+        fi
+    fi
+    rm -f "$tmp"
     touch "$ready"
-    # wl-paste ignores a failed command, so end the whole sync instead.
-    if (( status )); then
-        kill -TERM "$DORM_DEV_CLIPBOARD_PID" 2>/dev/null
-    fi
-    return "$status"
 }
 
 # Copy each dorm-dev clipboard offer (one base64 line each) to the laptop.
 # dorm-dev's wl-paste sends an empty line for anything but plain data.
 pull() {
     local line tmp sum
-    ssh "${ssh_opts[@]}" "$host" "$remote_env; exec wl-paste --no-newline --type text --watch sh -c 'if [ \"\${CLIPBOARD_STATE:-}\" = data ]; then base64 -w0; else cat >/dev/null; fi; echo'" |
+    ssh "${ssh_opts[@]}" "$host" "$remote_env; if ! { $version_ok; }; then echo 'dorm-dev needs wl-clipboard $min_version or later.' >&2; exit 78; fi; exec wl-paste --no-newline --type text --watch sh -c 'if [ \"\${CLIPBOARD_STATE:-}\" = data ]; then base64 -w0; else cat >/dev/null; fi; echo'" |
     while IFS= read -r line; do
         [[ -n $line ]] || continue
         tmp=$(mktemp "$state/pull.XXXXXX")
         printf '%s' "$line" | base64 -d > "$tmp"
         sum=$(sha256sum < "$tmp")
         if [[ -s $tmp ]] && ! consume "$expect_remote" "$sum"; then
-            printf '%s\n' "$sum" > "$expect_local"
-            if ! wl-copy < "$tmp"; then
-                rm -f "$expect_local" "$tmp"
-                exit 1
+            expect "$expect_local" "$sum"
+            if ! wl-copy --type "$text_type" < "$tmp"; then
+                forget "$expect_local" "$sum"
+                rm -f "$tmp"
+                fail 'Copying the dorm-dev clipboard here failed.'
             fi
         fi
         rm -f "$tmp"
     done
+    return "${PIPESTATUS[0]}"
 }
 
 if [[ ${1:-} == push ]]; then
@@ -86,17 +118,29 @@ if [[ ${1:-} == push ]]; then
     exit
 fi
 
-rm -f "$expect_local" "$expect_remote" "$ready"
+if ! sh -c "$version_ok"; then
+    echo "This machine needs wl-clipboard $min_version or later." >&2
+    exit 78
+fi
+
+rm -f "$expect_local" "$expect_remote" "$started" "$ready"
 export DORM_DEV_CLIPBOARD_PID=$$
 trap 'exit 1' TERM
 trap 'kill $(jobs -p) 2>/dev/null' EXIT
-# wl-paste --watch first runs push for the current laptop clipboard. Start
-# pulling after that, so dorm-dev takes the laptop's clipboard at startup.
 wl-paste --no-newline --type text --watch "$0" push &
-for _ in {1..150}; do
-    [[ -e $ready ]] && break
+watcher=$!
+# The watcher runs push at once unless the clipboard holds no text. When it
+# does, pull only after that push finishes, so dorm-dev takes the laptop's
+# clipboard at startup; a failed push ends the script.
+for _ in {1..20}; do
+    [[ -e $started ]] && break
     sleep 0.1
 done
+if [[ -e $started ]]; then
+    while [[ ! -e $ready ]] && kill -0 "$watcher" 2>/dev/null; do
+        sleep 0.1
+    done
+fi
 pull &
 # Stop when either direction ends; the service restarts the sync.
 wait -n

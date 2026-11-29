@@ -6,6 +6,8 @@ Documentation=file:///home/wste/dotfile/docs/remote-dev.org
 ExecStart=%h/dotfile/script/dorm-dev-clipboard.sh
 Restart=always
 RestartSec=15
+# A machine without wl-clipboard 2.3 or later; see the script.
+RestartPreventExitStatus=78
 
 [Install]
 WantedBy=default.target
