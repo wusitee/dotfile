@@ -228,7 +228,9 @@ instead: [[file:../script/dorm-dev-clipboard.sh][script/dorm-dev-clipboard.sh]] 
 [[file:../systemd/user/dorm-dev-clipboard.service][systemd/user/dorm-dev-clipboard.service]] and copies text clipboard changes both
 ways over SSH, so a normal copy on one machine can be pasted with =Ctrl+V= on
 the other. Only text is synced, and entries that password managers mark with
-=x-kde-passwordManagerHint= stay on their machine. Deploy it on the laptop:
+=x-kde-passwordManagerHint= stay on their machine. The script relies on
+=CLIPBOARD_STATE= from =wl-paste --watch=, so both machines need wl-clipboard
+2.3 or later; with an older version nothing is synced. Deploy it on the laptop:
 #+begin_src bash
 ln -s ../../../dotfile/systemd/user/dorm-dev-clipboard.service ~/.config/systemd/user/dorm-dev-clipboard.service
 systemctl --user daemon-reload
