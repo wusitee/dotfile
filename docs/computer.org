@@ -480,23 +480,29 @@ configured Claude provider still checks on process spawn. These are startup
 checks, not monitoring of existing connections or restrictions on local files.
 
 *** T3 Code telemetry opt-out
-T3 sends product usage events by default to =ingest.t3.codes=, which keeps a
-copy and forwards them to PostHog. They include hashed T3 Connect, OpenAI and
-Claude account IDs, read from =~/.codex/auth.json= and =~/.claude.json=, plus
-models and token counts. Its server also sends relay traces to Axiom. Settings
+T3 sends product usage events by default to =ingest.t3.codes=, which forwards
+them to PostHog. Events carry a hashed random install ID kept in T3's state
+directory, a hashed T3 Connect account ID when signed in, and random client
+device IDs, along with provider, model, reasoning effort, turn outcome and
+token counts. The server also sends T3 Connect relay traces to Axiom. Settings
 has no switch for these. =T3CODE_TELEMETRY_ENABLED=false= stops both, and
-=T3CODE_OTEL_SDK_DISABLED=true= also stops relay tracing.
+=T3CODE_OTEL_SDK_DISABLED=true= also stops relay tracing, along with any
+OpenTelemetry export configured under Settings → Maintenance → Diagnostics.
 
 =fish/conf.d/t3code-telemetry.fish= exports both variables and is linked at
-=~/.config/fish/conf.d/t3code-telemetry.fish=. The desktop app reads
-=T3CODE_TELEMETRY_ENABLED= from the login shell (Fish), and the =t3= CLI
-inherits it. =script/t3code-guard.sh= also exports both before it starts
-=/usr/bin/t3code=, so menu launches are covered without the shell probe. Fully
-quit and reopen T3 after changing them.
+=~/.config/fish/conf.d/t3code-telemetry.fish=. The desktop app imports only
+=T3CODE_TELEMETRY_ENABLED= from the login shell (Fish). The =t3= CLI inherits
+both from the shell that runs it, so Fish sessions opened before the snippet
+existed need =source ~/.config/fish/conf.d/t3code-telemetry.fish= or a new
+shell. =script/t3code-guard.sh= exports both before it starts
+=/usr/bin/t3code=, which covers menu launches and relay tracing without the
+shell probe. Fully quit and reopen T3 after changing them.
 
-Mobile apps, and the web app in a browser (including pages the CLI opens),
-ignore these variables. When those builds have relay tracing configured, they
-still send their own traces. See [[https://github.com/pingdotgg/t3code/blob/main/docs/user/telemetry.md][T3's telemetry documentation]].
+The mobile app ignores these variables; turn off *Send crash reports* and *Send
+connection traces* under Settings → About T3 Code → Diagnostics. The web app in
+a browser (including pages the CLI opens) also ignores them, and when that
+build has relay tracing configured it still sends its own traces. See
+[[https://github.com/pingdotgg/t3code/blob/main/docs/user/telemetry.md][T3's telemetry documentation]].
 
 *** Autojump (zoxide + fzf)
 Using zoxide for directory jumping:
