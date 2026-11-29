@@ -21,7 +21,8 @@
     "tooltip-format": "Toggle Dayline compact agenda",
     "on-click": "/home/wste/code/Dayline/.venv/bin/dayline ui toggle-widget"
   },
-  // Dayline focus timer: recorded session time; the tooltip names the task.
+  // Dayline focus timer: countdown minutes; blue for focus, amber for breaks, dimmed
+  // while paused or waiting to start. Right-click starts the next step.
   "custom/dayline-focus": {
     "exec": "/home/wste/code/Dayline/.venv/bin/dayline waybar-focus",
     "return-type": "json",
@@ -30,7 +31,10 @@
     "format": "{icon} {text}",
     "format-icons": {
       "running": "<span color='#359bff'>●</span>",
-      "paused": "<span color='#f2c27b'>●</span>"
+      "paused": "<span color='#359bff'>●</span>",
+      "idle": "<span color='#359bff'>●</span>",
+      "break": "<span color='#f2c27b'>●</span>",
+      "break-ready": "<span color='#f2c27b'>●</span>"
     },
     "on-click": "/home/wste/code/Dayline/.venv/bin/dayline ui toggle-widget",
     "on-click-right": "/home/wste/code/Dayline/.venv/bin/dayline ui toggle-focus"
