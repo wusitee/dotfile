@@ -50,10 +50,12 @@ whatever level they last had, which caps the loudness: at 100% the slider only
 reaches that level. If it is too quiet, lower the slider first, then raise the
 earbud level (0–127) on the transport, e.g. for the FreeClip:
 #+begin_src shell
-busctl --system tree org.bluez | grep dev_A8_6E_4E_00_36_EA   # find .../fd<N>
-busctl --system set-property org.bluez /org/bluez/hci0/dev_A8_6E_4E_00_36_EA/fd0 \
+busctl --system tree org.bluez | grep -E 'dev_A8_6E_4E_00_36_EA/.*fd[0-9]+$'
+busctl --system set-property org.bluez <transport path from above> \
   org.bluez.MediaTransport1 Volume q 64
 #+end_src
+BlueZ assigns the transport path (=.../fd<N>=, sometimes under an endpoint), so
+use the full path the first command prints.
 A per-device =bluez5.hw-volume = [ ... ]= rule did not work on WirePlumber
 0.5.19: the node still treated the volume as hardware but never sent it. To
 check, =pw-dump <sink id>= should show =softVolumes= equal to =channelVolumes=.
