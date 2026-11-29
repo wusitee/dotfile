@@ -157,6 +157,7 @@ wget
 wireplumber
 wl-clipboard
 wqy-zenhei
+wtype
 xclip
 xdg-desktop-portal-gtk
 xdg-desktop-portal-hyprland

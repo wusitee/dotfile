@@ -241,6 +241,62 @@ Sunshine needs PipeWire for audio; its sockets are enabled for the user. A
 user manager that started before PipeWire was installed needs
 =systemctl --user daemon-reload= and a socket start, or a reboot.
 
+** Agent desktop control
+Claude Code and Codex can see and drive the desktop through the
+[[https://github.com/agent-sh/computer-use-linux][computer-use-linux]] MCP server, installed as a user-scope plugin for each:
+#+begin_src bash
+sudo pacman -S --needed wtype
+claude plugin marketplace add agent-sh/computer-use-linux
+claude plugin install computer-use-linux@computer-use-linux
+codex plugin marketplace add agent-sh/computer-use-linux
+codex plugin add computer-use-linux@computer-use-linux
+#+end_src
+The plugin launcher downloads its pinned release binaries (the server, a COSMIC
+helper, and the on-screen indicator) on first use, checks their SHA-256, and
+keeps them in =~/.cache/computer-use-linux/plugin/v<version>/=, shared by both
+agents. The =computer-use-linux= CLI is not on =PATH=; agents run its =doctor=
+check as an MCP tool, and it does not test screenshots. Update Claude Code with
+=claude plugin marketplace update computer-use-linux= and
+=claude plugin update computer-use-linux@computer-use-linux=; update Codex with
+=codex plugin marketplace upgrade computer-use-linux= and then
+=codex plugin add computer-use-linux@computer-use-linux=. Start a new agent
+session to load the server.
+
+On Hyprland the server lists and focuses windows with =hyprctl=, reads
+accessibility trees over AT-SPI, clicks through =/dev/uinput=, types with
+=wtype=, and takes screenshots through the desktop portal. Sunshine's udev rule
+(=/usr/lib/udev/rules.d/60-sunshine.rules=) tags =/dev/uinput= with =uaccess=,
+which gives =wste= access in the active session without =input= group
+membership; removing Sunshine removes that access.
+
+T3's agents inherit the environment that =t3code.service=, the T3 server's user
+unit, started with; it starts at =default.target= and runs through lingering. When
+that has no Hyprland variables, as after a reboot, the server finds the session
+itself. A service started during an earlier Hyprland session keeps that
+session's =HYPRLAND_INSTANCE_SIGNATURE=, and window listing then fails. After
+logging out of Hyprland and back in, restart T3 with
+=systemctl --user restart t3code.service=, which ends running agent sessions.
+
+The screenshot portal asks once, through a GTK dialog on the desktop, whether
+apps may take screenshots. The answer is stored in the permission store for
+apps without a portal app ID, which includes agents under T3; closing the
+dialog stores a refusal. Check or reset it with:
+#+begin_src bash
+busctl --user call org.freedesktop.impl.portal.PermissionStore /org/freedesktop/impl/portal/PermissionStore \
+  org.freedesktop.impl.portal.PermissionStore Lookup ss screenshot screenshot
+busctl --user call org.freedesktop.impl.portal.PermissionStore /org/freedesktop/impl/portal/PermissionStore \
+  org.freedesktop.impl.portal.PermissionStore DeletePermission sss screenshot screenshot ""
+#+end_src
+
+The agent shares the visible cursor and keyboard focus, so leave the desktop
+alone while it acts. Meanwhile an overlay shows its pointer target, keys, and
+typed text in the stream. For non-secret text fields, =wtype= receives the text
+as a command-line argument, which other processes can read. The =run_shell=
+tool stays absent unless the server starts with
+~COMPUTER_USE_LINUX_ENABLE_SHELL=1~. Chromium and Electron apps may need
+=--force-renderer-accessibility= to expose an accessibility tree; without one,
+the agent works from screenshots.
+
 * Dotfiles on dorm-dev
 The repository is cloned over HTTPS at =~/dotfile=. These destinations link
 into it, matching the laptop's deployment inventory in [[file:computer.org][the system guide]]:
@@ -286,3 +342,4 @@ key is provisioned on this host. Import or create one before committing here.
 | GPU       | =nvidia-smi=                                      | RTX 4090 Laptop GPU             |
 | Services  | =systemctl --failed=                              | No failed units                 |
 | Desktop   | Moonlight → Desktop                               | Unlocked Hyprland session       |
+| Control   | Ask an agent to run =doctor=, then =screenshot=   | No blockers; an image returns   |
