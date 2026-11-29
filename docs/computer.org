@@ -477,6 +477,25 @@ its generated URL handler can bypass the desktop startup check, while the
 configured Claude provider still checks on process spawn. These are startup
 checks, not monitoring of existing connections or restrictions on local files.
 
+*** T3 Code telemetry opt-out
+T3 sends product usage events by default to =ingest.t3.codes=, which keeps a
+copy and forwards them to PostHog. They include hashed T3 Connect, OpenAI and
+Claude account IDs, read from =~/.codex/auth.json= and =~/.claude.json=, plus
+models and token counts. Its server also sends relay traces to Axiom. Settings
+has no switch for these. =T3CODE_TELEMETRY_ENABLED=false= stops both, and
+=T3CODE_OTEL_SDK_DISABLED=true= also stops relay tracing.
+
+=fish/conf.d/t3code-telemetry.fish= exports both variables and is linked at
+=~/.config/fish/conf.d/t3code-telemetry.fish=. The desktop app reads
+=T3CODE_TELEMETRY_ENABLED= from the login shell (Fish), and the =t3= CLI
+inherits it. =script/t3code-guard.sh= also exports both before it starts
+=/usr/bin/t3code=, so menu launches are covered without the shell probe. Fully
+quit and reopen T3 after changing them.
+
+Mobile apps, and the web app in a browser (including pages the CLI opens),
+ignore these variables. When those builds have relay tracing configured, they
+still send their own traces. See [[https://github.com/pingdotgg/t3code/blob/main/docs/user/telemetry.md][T3's telemetry documentation]].
+
 *** Autojump (zoxide + fzf)
 Using zoxide for directory jumping:
 #+begin_src shell
