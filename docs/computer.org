@@ -147,9 +147,10 @@ sudo pacman -S waybar
 The right side starts with =custom/dayline-focus= and ends with =custom/dayline=.
 The focus module runs =dayline waybar-focus= to show the minutes left in the
 current focus session or break: a blue dot for focus, amber for breaks, dimmed
-while paused or waiting to start; the tooltip names the task. Left-click toggles
-the Dayline widget; right-click runs the action the tooltip names (pause,
-resume, or start the next step). =custom/dayline=, Hyprland startup, and =SUPER + T= /
+while paused or waiting to start. During a running or paused session the
+tooltip names the task. Left-click toggles the Dayline widget; right-click
+performs the action the tooltip shows (pause, resume, start the break, end the
+break, or start focus). =custom/dayline=, Hyprland startup, and =SUPER + T= /
 =SUPER + A= also use =/home/wste/code/Dayline/.venv/bin/dayline= from an
 external project. That executable is a local dependency, not part of this
 dotfiles repository. A window rule puts the Dayline panel on the special

@@ -22,7 +22,8 @@
     "on-click": "/home/wste/code/Dayline/.venv/bin/dayline ui toggle-widget"
   },
   // Dayline focus timer: countdown minutes; blue for focus, amber for breaks, dimmed
-  // while paused or waiting to start. Right-click starts the next step.
+  // while paused or waiting to start. Right-click performs the action the tooltip
+  // shows (pause, resume, start or end the break, start focus).
   "custom/dayline-focus": {
     "exec": "/home/wste/code/Dayline/.venv/bin/dayline waybar-focus",
     "return-type": "json",
