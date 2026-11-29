@@ -121,10 +121,16 @@ Using waybar for status bar:
 sudo pacman -S waybar
 #+end_src
 
-The right side includes =custom/dayline=. Its click action, Hyprland startup,
-and =SUPER + T= / =SUPER + A= use
-=/home/wste/code/Dayline/.venv/bin/dayline= from an external project.
-That executable is a local dependency, not part of this dotfiles repository.
+The right side starts with =custom/dayline-focus= and ends with =custom/dayline=.
+The focus module runs =dayline waybar-focus= to show the recorded time of the
+current focus session (blue dot while running, amber while paused; the tooltip
+names the task). Left-click toggles the Dayline widget; right-click toggles the
+focus session. =custom/dayline=, Hyprland startup, and =SUPER + T= /
+=SUPER + A= also use =/home/wste/code/Dayline/.venv/bin/dayline= from an
+external project. That executable is a local dependency, not part of this
+dotfiles repository. A window rule puts the Dayline panel on the special
+workspace =special:dayline=; =SUPER + A= toggles that workspace, or runs
+=dayline ui show= when the panel is closed.
 
 *** Launcher (rofi)
 Using rofi as application launcher:
@@ -399,8 +405,12 @@ in =$fish_user_paths=, so repeated =source= calls return success rather than
 *** Claude Code network guard
 =fish/functions/claude.fish= wraps the =claude= command in Fish. Its shared
 checker is =script/clash-network-check.fish=. It requires
-Clash Verge Rev's running API at =/tmp/verge/verge-mihomo.sock= to report
-TUN enabled, =global= mode and a selected Taiwan proxy. Manual selector groups are followed;
+Clash Verge Rev's running API to report TUN enabled, =global= mode and a
+selected Taiwan proxy. The checker uses the first existing socket in this order:
+=/run/clash-verge-service/users/<uid>/verge-mihomo.sock= for service mode,
+=$XDG_DATA_HOME/io.github.clash-verge-rev.clash-verge-rev/verge-mihomo.sock=
+for app mode (default data directory: =~/.local/share=), then the legacy
+=/tmp/verge/verge-mihomo.sock=. Manual selector groups are followed;
 automatic/fallback/load-balancing groups and direct routes are rejected.
 The Taiwan check uses the selected node's name. Failed or unverifiable checks
 block startup; there is no external exit-country request.
@@ -424,13 +434,28 @@ existing/background sessions or launches from other apps.
 *** T3 Code network guard
 The T3 desktop launcher and its Claude provider use the same TUN/Global/Taiwan
 startup check. No wrapper sets proxy variables or changes Clash settings.
-=script/t3code-guard.sh= launches the installed =/usr/bin/t3code-nightly= after
+=script/t3code-guard.sh= launches the installed =/usr/bin/t3code= after
 the check, and shows a notification if blocked. The launcher override
 =t3code/t3code.desktop= is linked at
-=~/.local/share/applications/t3code.desktop=; =~/.local/bin/t3code-nightly=
+=~/.local/share/applications/t3code.desktop=; =~/.local/bin/t3code=
 links to the guarded script. =fish/functions/t3.fish= is linked at
 =~/.config/fish/functions/t3.fish= and guards the app-owned =t3= CLI in Fish.
 Use =t3 --proxy-check= to check without launching the CLI.
+
+The desktop owns the local server in =~/.t3=. Do not install the background
+service for this desktop-managed setup: it starts at login and prevents the
+desktop from opening with "This T3 home is unavailable". If it is installed,
+run =t3 service uninstall --base-dir ~/.t3=, then reopen the desktop. This
+removes the service registration without deleting projects, conversations or
+settings. Check with =t3 service status --base-dir ~/.t3=.
+
+The desktop wrapper selects =--password-store=gnome-libsecret= so Electron uses
+KeePassXC's enabled Secret Service under Hyprland. Keep the database exposing
+the default collection unlocked before launching T3. Without this selection,
+automatic detection can leave secure storage unavailable and prevent saving
+remote connections. Fully quit T3 and reopen it through the guarded launcher
+after changing this flag; opening another window does not restart Electron.
+See [[https://www.electronjs.org/docs/latest/api/safe-storage][Electron's secure storage backends]].
 
 T3's =claudeAgent= provider has Binary path set to
 =/home/wste/dotfile/script/claude-guard.sh= in
@@ -481,6 +506,27 @@ yay -S onedrive-abraunegg
 #+end_src
 
 [[https://github.com/abraunegg/onedrive][onedrive GitHub repository]]
+
+The client runs as the packaged =onedrive.service= user unit in monitor mode,
+not from Hyprland autostart. The tracked drop-in
+=systemd/user/onedrive.service.d/memory.conf= caps it at 1 GiB of RAM with no
+swap, because long-running monitor sessions have grown past 10 GiB. At the cap
+the kernel kills the client and the unit's =Restart=on-failure= starts a new one.
+Stop any client started by hand or by an older autostart first, so two
+instances do not share =~/OneDrive= and its database:
+#+begin_src shell
+systemctl --user stop onedrive.service
+pkill -x onedrive
+mkdir -p ~/.config/systemd/user/onedrive.service.d
+ln -sf ../../../../dotfile/systemd/user/onedrive.service.d/memory.conf \
+  ~/.config/systemd/user/onedrive.service.d/memory.conf
+systemctl --user daemon-reload
+systemctl --user enable --now onedrive.service
+#+end_src
+
+Check output and restarts with =journalctl --user -u onedrive=. Each exit
+logs the run's memory peak; a =Failed with result 'oom-kill'= line means the cap
+was reached.
 
 * Development Environment
 
@@ -606,6 +652,10 @@ Added on 2026-10-08: =systemd/user/inhibit-lid-sleep.service= and
 =~/.config/systemd/user/=. The previous separate lid unit was backed up before
 linking. Both holds are controlled by =script/toggle-inhibit.sh=.
 
+=systemd/user/onedrive.service.d/memory.conf= is linked individually into
+=~/.config/systemd/user/onedrive.service.d/=; =onedrive.service= itself is the
+packaged unit from =/usr/lib/systemd/user/= and is enabled at login.
+
 ** Validation
 There is no unified test suite. Use checks suited to the edited file:
 
@@ -667,7 +717,7 @@ manifest contains a compatibility pin for the exact target release commit.
 - =gtk-3.0/= - GTK3 theme configuration
 - =gtk-4.0/= - GTK4 theme configuration
 - =script/= - Hyprland window switcher, sleep-inhibition helpers, and dorm-dev clipboard sync
-- =systemd/user/= - On-demand lid sleep and idle hold services; dorm-dev clipboard sync
+- =systemd/user/= - On-demand lid sleep and idle hold services; OneDrive memory cap drop-in; dorm-dev clipboard sync
 - =dotfiles-huawei-wmi/= - Battery threshold restore hook and its installer
 - =remote-dev/= - System files and package lists for the =dorm-dev= host
 - =sway/=, =i3/= - Preserved fallback desktop configurations

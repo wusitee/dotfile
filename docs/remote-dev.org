@@ -174,8 +174,9 @@ favor of greetd.
 
 The shared [[file:../hypr/hyprland_common.lua][Hyprland config]] reads =/etc/hostname=. On =dorm-dev= it blanks
 the panel five seconds after the auto-login session starts, uses scale 1.6, and
-starts Sunshine. Laptop-only programs — the MateBook applet, Dayline,
-Gammastep, and OneDrive — start only on the laptop.
+starts Sunshine. Laptop-only programs — the MateBook applet, Dayline, and
+Gammastep — start only on the laptop, and only the laptop enables the OneDrive
+user service.
 
 The host runs as a server rather than on idle timers, and it never locks the
 session on its own: a stream turns the panel on, and closing it blanks the
