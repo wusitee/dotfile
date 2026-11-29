@@ -10,10 +10,6 @@
         {
           "do": "hyprctl dispatch \"hl.dsp.dpms({action = 'on'})\"",
           "undo": "hyprctl dispatch \"hl.dsp.dpms({action = 'off'})\""
-        },
-        {
-          "do": "",
-          "undo": "loginctl lock-session"
         }
       ]
     }

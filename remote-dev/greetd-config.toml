@@ -1,8 +1,8 @@
 [terminal]
 vt = 1
 
-# Boot into the desktop so Sunshine has a session to stream. Hyprland locks
-# this session at start; later tuigreet logins are not locked again.
+# Boot into the desktop so Sunshine has a session to stream. Hyprland blanks
+# the panel at start; it never locks the session.
 [initial_session]
 command = "env DORM_DEV_AUTOLOGIN=1 /usr/bin/start-hyprland"
 user = "wste"

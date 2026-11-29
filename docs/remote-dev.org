@@ -12,7 +12,7 @@ Linux jobs and services stop while Windows is booted.
 | Tailscale host | =dorm-dev=, =100.81.184.110=                               |
 | Allowed client | MateBook =euphonium=, =100.71.241.9=                       |
 | Terminal/T3    | OpenSSH over Tailscale, key only                           |
-| Desktop        | greetd auto-login → locked Hyprland → Sunshine → Moonlight |
+| Desktop        | greetd auto-login → Hyprland → Sunshine → Moonlight        |
 | Proxy          | Mihomo system service: TUN, Global, =🇨🇳 台湾 07 家宽=      |
 
 Repository files for this host live in [[file:../remote-dev/][remote-dev/]], except the SSH
@@ -167,18 +167,18 @@ boot greetd logs =wste= into =start-hyprland= once, with ~DORM_DEV_AUTOLOGIN=1~
 set; after logging out, tuigreet asks for a login. =getty@tty1= is disabled in
 favor of greetd.
 
-The shared [[file:../hypr/hyprland_common.lua][Hyprland config]] reads =/etc/hostname=. On =dorm-dev= it locks
-the auto-login session with =hyprlock= at start and blanks the panel five
-seconds later (a tuigreet login is not locked again). It uses scale 1.6 and
+The shared [[file:../hypr/hyprland_common.lua][Hyprland config]] reads =/etc/hostname=. On =dorm-dev= it blanks
+the panel five seconds after the auto-login session starts, uses scale 1.6, and
 starts Sunshine. Laptop-only programs — the MateBook applet, Dayline,
 Gammastep, and OneDrive — start only on the laptop.
 
-The host runs as a server rather than on idle timers: a stream turns the panel
-on, and closing it locks the session and blanks the panel again (see below).
-[[file:../hypr/hypridle-remote.conf][hypr/hypridle-remote.conf]] keeps one 30-minute timer that locks and blanks
-an idle session, which covers a dropped connection; it never suspends. A key
-press or mouse movement at the machine turns the panel on. Unlock with
-=wste='s password, locally or through Moonlight.
+The host runs as a server rather than on idle timers, and it never locks the
+session on its own: a stream turns the panel on, and closing it blanks the
+panel again (see below). [[file:../hypr/hypridle-remote.conf][hypr/hypridle-remote.conf]] keeps one 30-minute
+timer that blanks an idle panel, which covers a dropped connection; it never
+locks or suspends. A key press or mouse movement at the machine turns the panel
+on. Anyone at the machine can use the unlocked desktop; =SUPER + SHIFT + Esc=
+still locks it by hand.
 
 ** Sunshine and Moonlight
 Sunshine (=sunshine= from archlinuxcn) runs as the user unit
@@ -197,7 +197,7 @@ because this session does not activate =graphical-session.target=.
 desktop portal, which has no RemoteDesktop interface under Hyprland. Because the
 Intel iGPU drives the panel, Sunshine encodes H.264/HEVC with VAAPI rather than
 NVENC. The only app is Desktop: starting it turns the panel on, and quitting it
-runs =loginctl lock-session= (handled by Hypridle) and turns the panel off.
+turns the panel off.
 Sunshine has no disconnect hook, so Moonlight's "quit app after session"
 setting is what ends the app when the stream closes. =~/.config/sunshine/=
 (mode 700) also holds the TLS identity, web UI credentials, and paired clients.
@@ -215,7 +215,7 @@ moonlight stream 100.81.184.110 Desktop
 #+end_src
 Moonlight's =[General]= settings stream at the host's 2560×1600 and 60 FPS,
 use absolute mouse mode for desktop use, and quit the app after the session
-(~quitAppAfter=true~), which locks the host. Moonlight decodes in hardware
+(~quitAppAfter=true~), which blanks the host's panel. Moonlight decodes in hardware
 only when VAAPI works on the laptop, which needs =intel-media-driver=; without
 it, Moonlight falls back to software decoding.
 To pair another client, run =moonlight pair 100.81.184.110 --pin NNNN= on it,
@@ -285,4 +285,4 @@ key is provisioned on this host. Import or create one before committing here.
 | Agents    | =sh -lc 'command -v claude codex t3'=             | =~/.local/guarded-bin/...=      |
 | GPU       | =nvidia-smi=                                      | RTX 4090 Laptop GPU             |
 | Services  | =systemctl --failed=                              | No failed units                 |
-| Desktop   | Moonlight → Desktop                               | Locked Hyprland session         |
+| Desktop   | Moonlight → Desktop                               | Unlocked Hyprland session       |

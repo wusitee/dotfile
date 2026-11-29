@@ -311,9 +311,8 @@ return function(options)
 
     hl.on("hyprland.start", function()
         if remoteHost and os.getenv("DORM_DEV_AUTOLOGIN") then
-            -- greetd's boot-time auto-login: lock, then blank the panel until a
-            -- stream starts.
-            hl.exec_cmd("hyprlock")
+            -- greetd's boot-time auto-login: blank the panel until a stream
+            -- starts.
             hl.exec_cmd([[sh -c 'sleep 5; hyprctl dispatch "hl.dsp.dpms({action = \"off\"})"']])
         end
         hl.exec_cmd(terminal)
