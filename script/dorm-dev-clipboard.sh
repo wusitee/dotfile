@@ -72,6 +72,8 @@ fail() {
 
 # Send one laptop clipboard offer (stdin) to dorm-dev. Run by wl-paste --watch;
 # anything but plain data, including password-manager entries, stays local.
+# Reading and sending have time limits, so a stalled clipboard source or SSH
+# command fails the push and restarts the sync instead of blocking it.
 push() {
     local tmp sum
     touch "$started"
@@ -81,12 +83,15 @@ push() {
         return
     fi
     tmp=$(mktemp "$state/push.XXXXXX")
-    cat > "$tmp"
+    if ! timeout 30 cat > "$tmp"; then
+        rm -f "$tmp"
+        fail 'Reading the laptop clipboard timed out.'
+    fi
     sum=$(sha256sum < "$tmp")
     sum=${sum%% *}
     if [[ -s $tmp ]] && ! consume "$expect_local" "$sum"; then
         expect "$expect_remote" "$sum"
-        if ! ssh "${ssh_opts[@]}" "$host" "$remote_env; wl-copy --type '$text_type' >/dev/null 2>&1" < "$tmp"; then
+        if ! timeout 60 ssh "${ssh_opts[@]}" "$host" "$remote_env; wl-copy --type '$text_type' >/dev/null 2>&1" < "$tmp"; then
             rm -f "$tmp"
             fail 'Sending the clipboard to dorm-dev failed.'
         fi
@@ -130,11 +135,11 @@ fi
 
 # Check dorm-dev too before anything is sent; the watcher command repeats the
 # check for each connection.
-ssh "${ssh_opts[@]}" "$host" "$remote_env; if { $version_ok; }; then exit 0; else exit 78; fi"
+timeout 30 ssh "${ssh_opts[@]}" "$host" "$remote_env; if { $version_ok; }; then exit 0; else exit 78; fi"
 case $? in
     0) ;;
     78) echo "dorm-dev needs wl-clipboard $min_version or later." >&2; exit 78 ;;
-    *) echo 'dorm-dev is unreachable.' >&2; exit 1 ;;
+    *) echo 'dorm-dev is unreachable or did not answer.' >&2; exit 1 ;;
 esac
 
 rm -f "$expect_local" "$expect_remote" "$started" "$ready"
@@ -145,22 +150,17 @@ wl-paste --no-newline --type text --watch "$0" push &
 watcher=$!
 # The watcher runs push at once unless the clipboard holds no text. When it
 # does, pull only after that push finishes, so dorm-dev takes the laptop's
-# clipboard at startup. A failed push ends the script; one still running after
-# a minute, such as a stalled clipboard source, restarts the sync.
+# clipboard at startup. Push finishes within its time limits or ends the
+# script; a push that starts after this wait is an ordinary later copy.
 for _ in {1..20}; do
     [[ -e $started ]] && break
     sleep 0.1
 done
 if [[ -e $started ]]; then
-    for _ in {1..600}; do
-        [[ -e $ready ]] && break
+    while [[ ! -e $ready ]]; do
         kill -0 "$watcher" 2>/dev/null || exit 1
         sleep 0.1
     done
-    if [[ ! -e $ready ]]; then
-        echo 'The first clipboard push did not finish; restarting.' >&2
-        exit 1
-    fi
 fi
 pull &
 # Stop when either direction ends; the service restarts the sync.
