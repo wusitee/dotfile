@@ -5,4 +5,7 @@ if ! /home/wste/dotfile/script/clash-network-check.fish; then
     fi
     exit 1
 fi
+# Opt out of product usage events and server relay tracing (docs/user/telemetry.md).
+export T3CODE_TELEMETRY_ENABLED=false
+export T3CODE_OTEL_SDK_DISABLED=true
 exec /usr/bin/t3code --password-store=gnome-libsecret "$@"
