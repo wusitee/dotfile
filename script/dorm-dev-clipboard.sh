@@ -115,9 +115,9 @@ pull() {
         sum=${sum%% *}
         if [[ -s $tmp ]] && ! consume "$expect_remote" "$sum"; then
             expect "$expect_local" "$sum"
-            if ! wl-copy --type "$text_type" < "$tmp"; then
+            if ! timeout 30 wl-copy --type "$text_type" < "$tmp"; then
                 rm -f "$tmp"
-                fail 'Copying the dorm-dev clipboard here failed.'
+                fail 'Copying the dorm-dev clipboard here failed or timed out.'
             fi
         fi
         rm -f "$tmp"
