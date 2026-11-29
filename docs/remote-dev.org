@@ -62,10 +62,13 @@ sudo systemctl reload sshd
 OpenSSH prints these keywords in CamelCase, so match case-insensitively. Keep
 an existing session open and test a second login before closing it.
 
-The client's =~/.ssh/config= has a =dorm-dev= entry using =~/.ssh/id_ed25519=
-with =StrictHostKeyChecking yes=. Use =tmux new-session -A -s dev= for
-terminal work that should survive disconnection, and forward development ports
-such as =ssh -N -L 8888:127.0.0.1:8888 dorm-dev=.
+The client's =~/.ssh/config= has a =dorm-dev= entry with
+=HostName 100.81.184.110=, =~/.ssh/id_ed25519=, and =StrictHostKeyChecking yes=.
+With Tailscale DNS off (see below), MagicDNS names no longer resolve, so the
+entry must use the address; check it with =ssh dorm-dev true=. Use
+=tmux new-session -A -s dev= for terminal work that should survive
+disconnection, and forward development ports such as
+=ssh -N -L 8888:127.0.0.1:8888 dorm-dev=.
 
 Bash remains the login shell, so SSH commands and T3's launcher get POSIX shell
 behavior. Interactive Bash shells switch to Fish from the end of =~/.bashrc=,
@@ -124,7 +127,9 @@ provides the same extra packages as on the laptop.
 Codex and Claude Code use their native installers under =~/.local/bin=; T3's
 runtime is under =~/.t3/runtime=. =~/.local/guarded-bin/{claude,codex,t3}= link
 to [[file:../remote-dev/guarded-command.sh][remote-dev/guarded-command.sh]], which runs the Mihomo check before
-starting the real command. =~/.profile= (POSIX login shells, used by T3's SSH
+starting the real command. The check runs only at launch: if Mihomo stops while
+an agent runs, the agent's new connections take the normal default route.
+=~/.profile= (POSIX login shells, used by T3's SSH
 launch) and the top of =~/.bashrc= put =~/.local/guarded-bin= first in =PATH=.
 Use =codex --proxy-check= to check without starting a CLI. The laptop's
 =fish/functions/claude.fish= and =t3.fish= are not deployed here: they check
