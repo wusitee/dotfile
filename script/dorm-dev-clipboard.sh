@@ -78,7 +78,7 @@ push() {
     local tmp sum
     touch "$started"
     if [[ ${CLIPBOARD_STATE:-} != data ]]; then
-        cat > /dev/null
+        timeout 30 cat > /dev/null || fail 'Reading the laptop clipboard timed out.'
         touch "$ready"
         return
     fi
@@ -101,10 +101,12 @@ push() {
 }
 
 # Copy each dorm-dev clipboard offer (one base64 line each) to the laptop.
-# dorm-dev's wl-paste sends an empty line for anything but plain data.
+# dorm-dev's wl-paste sends an empty line for anything but plain data. Its
+# callback encodes the whole offer before printing it, and if reading stalls it
+# stops wl-paste ($PPID), which ends SSH and so restarts the sync.
 pull() {
     local line tmp sum
-    ssh "${ssh_opts[@]}" "$host" "$remote_env; if ! { $version_ok; }; then echo 'dorm-dev needs wl-clipboard $min_version or later.' >&2; exit 78; fi; exec wl-paste --no-newline --type text --watch sh -c 'if [ \"\${CLIPBOARD_STATE:-}\" = data ]; then base64 -w0; else cat >/dev/null; fi; echo'" |
+    ssh "${ssh_opts[@]}" "$host" "$remote_env; if ! { $version_ok; }; then echo 'dorm-dev needs wl-clipboard $min_version or later.' >&2; exit 78; fi; exec wl-paste --no-newline --type text --watch sh -c 'if [ \"\${CLIPBOARD_STATE:-}\" = data ]; then d=\$(timeout 30 base64 -w0) || { kill \$PPID; exit 1; }; printf \"%s\\n\" \"\$d\"; else timeout 30 cat >/dev/null || { kill \$PPID; exit 1; }; echo; fi'" |
     while IFS= read -r line; do
         [[ -n $line ]] || continue
         tmp=$(mktemp "$state/pull.XXXXXX")
