@@ -545,10 +545,9 @@ each installed harness without touching harness-managed state:
 
 - Codex and Kimi CLI read =~/.agents/skills/= natively; =~/.codex/skills/.system/=
   and =~/.codex/memories/skills/= stay untouched.
-- Antigravity reads =~/.gemini/config/skills.json=, linked to
-  =agents/gemini-skills.json=; =~/.gemini/config/plugins/= stays untouched.
-- Claude Code, Pi, and Copilot receive per-skill symlinks under their own
-  =skills/= directories rather than whole-directory links, preserving
+- Antigravity (=~/.gemini/config/skills/=), Claude Code (=~/.claude/skills/=),
+  Pi (=~/.pi/agent/skills/=), and Copilot (=~/.copilot/skills/=) receive
+  per-skill symlinks rather than whole-directory links, preserving
   =~/.claude/skills/synced/= and harness plugins.
 
 The script refuses to overwrite conflicting files or unrelated symlinks, prunes
@@ -742,11 +741,10 @@ Added on 2026-11-25: =wireplumber/wireplumber.conf.d/51-bluez-sw-volume.conf= is
 linked individually into =~/.config/wireplumber/wireplumber.conf.d/=; the rest
 of WirePlumber's config is the packaged default.
 
-Added on 2026-11-30: =agents/skills/= is linked to =~/.agents/skills=,
-=agents/gemini-skills.json= is linked to =~/.gemini/config/skills.json=, and
-=script/sync-agent-skills.sh= maintains per-skill links in =~/.claude/skills/=,
-=~/.pi/agent/skills/=, and =~/.copilot/skills/= without modifying
-=~/.claude/skills/synced/=.
+Added on 2026-11-30: =agents/skills/= is linked to =~/.agents/skills=, and
+=script/sync-agent-skills.sh= maintains per-skill links in
+=~/.gemini/config/skills/=, =~/.claude/skills/=, =~/.pi/agent/skills/=, and
+=~/.copilot/skills/= without modifying =~/.claude/skills/synced/=.
 
 ** Validation
 There is no unified test suite. Use checks suited to the edited file:
@@ -783,10 +781,11 @@ Apply these steps after checking deployment:
 | Shared agent skills | Run =./script/sync-agent-skills.sh=; new agent sessions pick up added or removed skills |
 
 ** Application Update Tracking
-The repo-local Codex skill at =.agents/skills/check-application-updates/= tracks
-installed application versions and reviews available updates against the config
-files declared in =.app-update-tracker.json=. Invoke the skill when an update
-check is needed; it does not run in the background or install packages.
+The repo-local skill at =.agents/skills/check-application-updates/= (also linked
+in =.claude/skills/=) tracks installed application versions and reviews
+available updates against the config files declared in
+=.app-update-tracker.json=. Invoke the skill when an update check is needed; it
+does not run in the background or install packages.
 When hy3 is enabled, Hyprland updates are blocked until hy3's current HyprPM
 manifest contains a compatibility pin for the exact target release commit.
 
@@ -795,7 +794,7 @@ manifest contains a compatibility pin for the exact target release commit.
 - =docs/computer.org= - System setup, deployment, usage, and troubleshooting
 - =AGENTS.md= - Shared agent maintenance workflow; =CLAUDE.md= redirects to it
 - =.agents/skills/= - Repo-local skills (=check-application-updates=, linked in =.claude/skills/=)
-- =agents/= - Cross-harness global skills (=agents/skills/=) and Antigravity manifest (=agents/gemini-skills.json=)
+- =agents/= - Cross-harness global skills (=agents/skills/=)
 - =.app-update-tracker.json= - Application version baseline and update reminders
 - =hypr/= - Hyprland window manager configuration
 - =doom/= - Doom Emacs configuration (edit =config.org=, not =config.el=)
