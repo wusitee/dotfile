@@ -529,6 +529,33 @@ standalone hosted web build does not read them, and when it has relay tracing
 configured it still sends its own traces. See
 [[https://github.com/pingdotgg/t3code/blob/main/docs/user/telemetry.md][T3's telemetry documentation]].
 
+*** Shared agent skills
+Cross-harness global skills live in =agents/skills/=, separate from the
+repo-scoped skills in =.agents/skills/= (such as =check-application-updates=,
+which is also linked into =.claude/skills/= for Claude Code).
+
+Run =./script/sync-agent-skills.sh= on each host after pulling changes or
+installing another harness:
+#+begin_src shell
+./script/sync-agent-skills.sh
+#+end_src
+
+The script creates =~/.agents/skills= pointing to =agents/skills/= and wires
+each installed harness without touching harness-managed state:
+
+- Codex and Kimi CLI read =~/.agents/skills/= natively; =~/.codex/skills/.system/=
+  and =~/.codex/memories/skills/= stay untouched.
+- Antigravity reads =~/.gemini/config/skills.json=, linked to
+  =agents/gemini-skills.json=; =~/.gemini/config/plugins/= stays untouched.
+- Claude Code, Pi, and Copilot receive per-skill symlinks under their own
+  =skills/= directories rather than whole-directory links, preserving
+  =~/.claude/skills/synced/= and harness plugins.
+
+The script refuses to overwrite conflicting files or unrelated symlinks, prunes
+stale symlinks that previously pointed into =~/.agents/skills/=, and reports any
+duplicate copies left in =~/.codex/skills/= or
+=~/.gemini/antigravity-cli/skills/=.
+
 *** Autojump (zoxide + fzf)
 Using zoxide for directory jumping:
 #+begin_src shell
@@ -715,6 +742,12 @@ Added on 2026-11-25: =wireplumber/wireplumber.conf.d/51-bluez-sw-volume.conf= is
 linked individually into =~/.config/wireplumber/wireplumber.conf.d/=; the rest
 of WirePlumber's config is the packaged default.
 
+Added on 2026-11-30: =agents/skills/= is linked to =~/.agents/skills=,
+=agents/gemini-skills.json= is linked to =~/.gemini/config/skills.json=, and
+=script/sync-agent-skills.sh= maintains per-skill links in =~/.claude/skills/=,
+=~/.pi/agent/skills/=, and =~/.copilot/skills/= without modifying
+=~/.claude/skills/synced/=.
+
 ** Validation
 There is no unified test suite. Use checks suited to the edited file:
 
@@ -747,6 +780,7 @@ Apply these steps after checking deployment:
 | Rime           | Use the Deploy action in the Fcitx5 Rime menu |
 | Rofi           | The next launch reads the config            |
 | Lid / idle hold units | =systemctl --user daemon-reload=; toggle an active hold off/on to use an edited unit |
+| Shared agent skills | Run =./script/sync-agent-skills.sh=; new agent sessions pick up added or removed skills |
 
 ** Application Update Tracking
 The repo-local Codex skill at =.agents/skills/check-application-updates/= tracks
@@ -760,7 +794,8 @@ manifest contains a compatibility pin for the exact target release commit.
 - =README.md= - Introduction and getting started
 - =docs/computer.org= - System setup, deployment, usage, and troubleshooting
 - =AGENTS.md= - Shared agent maintenance workflow; =CLAUDE.md= redirects to it
-- =.agents/skills/= - Repo-local Codex skills
+- =.agents/skills/= - Repo-local skills (=check-application-updates=, linked in =.claude/skills/=)
+- =agents/= - Cross-harness global skills (=agents/skills/=) and Antigravity manifest (=agents/gemini-skills.json=)
 - =.app-update-tracker.json= - Application version baseline and update reminders
 - =hypr/= - Hyprland window manager configuration
 - =doom/= - Doom Emacs configuration (edit =config.org=, not =config.el=)
@@ -775,7 +810,7 @@ manifest contains a compatibility pin for the exact target release commit.
 - =swaync/=, =starship/= - Notification center and shell prompt configuration
 - =gtk-3.0/= - GTK3 theme configuration
 - =gtk-4.0/= - GTK4 theme configuration
-- =script/= - Hyprland window switcher, sleep-inhibition helpers, and dorm-dev clipboard sync
+- =script/= - Hyprland window switcher, sleep-inhibition helpers, shared agent skill linker, and dorm-dev clipboard sync
 - =systemd/user/= - On-demand lid sleep and idle hold services; OneDrive memory cap drop-in; dorm-dev clipboard sync
 - =dotfiles-huawei-wmi/= - Battery threshold restore hook and its installer
 - =remote-dev/= - System files and package lists for the =dorm-dev= host

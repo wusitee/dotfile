@@ -143,6 +143,10 @@ environment → SSH. Projects, provider credentials, and agent work then stay on
 =dorm-dev=. User lingering is enabled for =wste= so user services keep running
 without a login.
 
+Run =~/dotfile/script/sync-agent-skills.sh= after pulling dotfiles updates on
+=dorm-dev= to link =agents/skills/= into =~/.agents/skills= and any installed
+harnesses (see [[file:computer.org][the system guide]]).
+
 * NVIDIA, power, and hibernation
 The internal 2560×1600 panel (=eDP-1=) is wired to the Intel iGPU, which is the
 boot GPU and runs Hyprland; the RTX 4090 runs =nvidia-open-dkms= for CUDA and
