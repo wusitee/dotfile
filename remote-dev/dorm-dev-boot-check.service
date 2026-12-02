@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the dorm-dev desktop, Sunshine, and T3 after boot
+After=greetd.service user@1000.service
+
+[Service]
+# exec, not oneshot: multi-user.target need not wait for the checks.
+Type=exec
+ExecStart=/usr/local/bin/dorm-dev-boot-check
+
+[Install]
+WantedBy=multi-user.target

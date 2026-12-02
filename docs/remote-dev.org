@@ -174,21 +174,58 @@ outside the dorm.
 [[file:../remote-dev/greetd-config.toml][remote-dev/greetd-config.toml]] is installed as =/etc/greetd/config.toml=. At
 boot greetd logs =wste= into =start-hyprland= once, with ~DORM_DEV_AUTOLOGIN=1~
 set; after logging out, tuigreet asks for a login. =getty@tty1= is disabled in
-favor of greetd.
+favor of greetd. [[file:../remote-dev/greetd-wait-drm.conf][remote-dev/greetd-wait-drm.conf]] is installed as
+=/etc/systemd/system/greetd.service.d/wait-drm.conf=: greetd can start before
+i915 registers =/dev/dri/card*=, and Hyprland 0.57 aborts when it finds no GPU,
+so greetd waits up to 30 seconds for both GPUs first.
 
-The shared [[file:../hypr/hyprland_common.lua][Hyprland config]] reads =/etc/hostname=. On =dorm-dev= it blanks
-the panel five seconds after the auto-login session starts, uses scale 1.6, and
-starts Sunshine. Laptop-only programs — the MateBook applet, Dayline, and
-Gammastep — start only on the laptop, and only the laptop enables the OneDrive
-user service.
+The shared [[file:../hypr/hyprland_common.lua][Hyprland config]] reads =/etc/hostname=. On =dorm-dev= it uses
+scale 1.6, starts Sunshine, and runs Hypridle with
+[[file:../hypr/hypridle-remote.conf][hypr/hypridle-remote.conf]]. Laptop-only programs — the MateBook applet,
+Dayline, and Gammastep — start only on the laptop, and only the laptop enables
+the OneDrive user service.
 
-The host runs as a server rather than on idle timers, and it never locks the
-session on its own: a stream turns the panel on, and closing it blanks the
-panel again (see below). [[file:../hypr/hypridle-remote.conf][hypr/hypridle-remote.conf]] keeps one 30-minute
-timer that blanks an idle panel, which covers a dropped connection; it never
-locks or suspends. A key press or mouse movement at the machine turns the panel
-on. Anyone at the machine can use the unlocked desktop; =SUPER + SHIFT + Esc=
-still locks it by hand.
+The host runs as a server and never locks or suspends on its own. After 60
+seconds without input, Hypridle turns the panel's backlight to 0; any input,
+at the machine or from a stream, turns it back to full. Nothing turns the
+panel off with DPMS: since Hyprland 0.57 and =sunshine 2026.914.233613-4=, a
+DPMS-off panel has no active CRTC, Sunshine's KMS capture finds no monitor,
+and every stream fails with error 503. Sunshine checks the display again
+before it runs the Desktop app's prep command, so turning the panel on there
+is too late. If the panel was turned off by hand, turn it on with the
+=hl.dsp.dpms= dispatcher (action ~on~); if Sunshine started while it was off,
+also restart Sunshine. Anyone at the machine can use the unlocked desktop;
+=SUPER + SHIFT + Esc= still locks it by hand.
+
+** Weekly reboot
+The host reboots on Sunday mornings, so a long-running Hyprland session cannot
+build up the kind of leak that once stalled its input (about 524,000 open
+pipes after 36 days).
+
+| Repository source                           | Live copy                                            |
+|---------------------------------------------+------------------------------------------------------|
+| =remote-dev/weekly-reboot.sh=               | =/usr/local/bin/dorm-dev-weekly-reboot=              |
+| =remote-dev/dorm-dev-weekly-reboot.timer=   | =/etc/systemd/system/dorm-dev-weekly-reboot.timer=   |
+| =remote-dev/dorm-dev-weekly-reboot.service= | =/etc/systemd/system/dorm-dev-weekly-reboot.service= |
+| =remote-dev/boot-check.sh=                  | =/usr/local/bin/dorm-dev-boot-check=                 |
+| =remote-dev/dorm-dev-boot-check.service=    | =/etc/systemd/system/dorm-dev-boot-check.service=    |
+
+The timer (enabled) fires every 30 minutes from 04:00 to 06:30 on Sundays,
+host time. The script reboots on the first run that finds the host safe: up
+at least 12 hours, no pacman transaction, no T3 agent working (T3 holds a
+=T3 Code= inhibitor while it works), and a complete =linux= kernel,
+initramfs, and NVIDIA DKMS module. Otherwise it logs why and waits for the
+next run; after 06:30 it skips the week. The timer is not persistent, so a
+missed run never fires at boot.
+
+The boot check (enabled) runs after every boot. It waits for the auto-login
+Hyprland and reruns greetd's initial session if it is missing (greetd runs it
+once per boot, recorded in =/run/greetd.run=). It then waits for Sunshine's
+encoder probe; if Sunshine found no display, it turns the panel on and
+restarts Sunshine. Finally it restarts =t3code.service= if it is down. It exits
+with failure if something is still broken. Check the last results with
+=journalctl -u dorm-dev-boot-check -u dorm-dev-weekly-reboot -b -1= and
+=systemctl list-timers dorm-dev-weekly-reboot.timer=.
 
 ** Sunshine and Moonlight
 Sunshine (=sunshine= from archlinuxcn) runs as the user unit
@@ -206,8 +243,8 @@ because this session does not activate =graphical-session.target=.
 =cap_sys_admin= for this. Automatic capture selection otherwise stalls on the
 desktop portal, which has no RemoteDesktop interface under Hyprland. Because the
 Intel iGPU drives the panel, Sunshine encodes H.264/HEVC with VAAPI rather than
-NVENC. The only app is Desktop: starting it turns the panel on, and quitting it
-turns the panel off.
+NVENC. The only app is Desktop; its prep command turns the panel on in case
+it was turned off by hand, and quitting it leaves the panel to Hypridle.
 Sunshine has no disconnect hook, so Moonlight's "quit app after session"
 setting is what ends the app when the stream closes. =~/.config/sunshine/=
 (mode 700) also holds the TLS identity, web UI credentials, and paired clients.
@@ -225,7 +262,7 @@ moonlight stream 100.81.184.110 Desktop
 #+end_src
 Moonlight's =[General]= settings stream at the host's 2560×1600 and 60 FPS,
 use absolute mouse mode for desktop use, and quit the app after the session
-(~quitAppAfter=true~), which blanks the host's panel. Moonlight decodes in hardware
+(~quitAppAfter=true~). Moonlight decodes in hardware
 only when VAAPI works on the laptop, which needs =intel-media-driver=; without
 it, Moonlight falls back to software decoding.
 To pair another client, run =moonlight pair 100.81.184.110 --pin NNNN= on it,
