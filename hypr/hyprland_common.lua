@@ -81,7 +81,8 @@ return function(options)
             force_default_wallpaper = -1,
             focus_on_activate = true,
             disable_hyprland_logo = false,
-            -- dorm-dev blanks its panel without Hypridle; wake it locally.
+            -- dorm-dev blanks by backlight (hypridle-remote.conf); this only
+            -- recovers a panel someone turned off with DPMS by hand.
             key_press_enables_dpms = remoteHost,
             mouse_move_enables_dpms = remoteHost,
         },
@@ -322,11 +323,6 @@ return function(options)
     end
 
     hl.on("hyprland.start", function()
-        if remoteHost and os.getenv("DORM_DEV_AUTOLOGIN") then
-            -- greetd's boot-time auto-login: blank the panel until a stream
-            -- starts.
-            hl.exec_cmd([[sh -c 'sleep 5; hyprctl dispatch "hl.dsp.dpms({action = \"off\"})"']])
-        end
         hl.exec_cmd(terminal)
         hl.exec_cmd(remoteHost and "nm-applet" or "nm-applet & matebook-applet")
         hl.exec_cmd("waybar")
