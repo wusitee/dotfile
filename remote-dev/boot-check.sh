@@ -21,8 +21,11 @@ wait_for() {
 }
 hyprland_up() { pgrep -u "$user" -x Hyprland >/dev/null; }
 hypr() {
-    local sig
-    sig=$(ls -t "/run/user/$uid/hypr" | head -1)
+    local lock sig
+    # The live instance holds hyprland.lock; an aborted one leaves only a log.
+    lock=$(ls -t "/run/user/$uid"/hypr/*/hyprland.lock 2>/dev/null | head -1)
+    [[ -n $lock ]] || return 1
+    sig=$(basename "$(dirname "$lock")")
     runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
         HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl "$@"
 }

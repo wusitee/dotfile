@@ -223,9 +223,10 @@ Hyprland and reruns greetd's initial session if it is missing (greetd runs it
 once per boot, recorded in =/run/greetd.run=). It then waits for Sunshine's
 encoder probe; if Sunshine found no display, it turns the panel on and
 restarts Sunshine. Finally it restarts =t3code.service= if it is down. It exits
-with failure if something is still broken. Check the last results with
-=journalctl -u dorm-dev-boot-check -u dorm-dev-weekly-reboot -b -1= and
-=systemctl list-timers dorm-dev-weekly-reboot.timer=.
+with failure if something is still broken. Check this boot's check with
+=journalctl -u dorm-dev-boot-check -b=, the reboot decision that ended the
+previous boot with =journalctl -u dorm-dev-weekly-reboot -b -1=, and the next
+run with =systemctl list-timers dorm-dev-weekly-reboot.timer=.
 
 ** Sunshine and Moonlight
 Sunshine (=sunshine= from archlinuxcn) runs as the user unit

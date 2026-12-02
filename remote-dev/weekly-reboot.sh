@@ -26,9 +26,12 @@ for f in /boot/vmlinuz-linux /boot/initramfs-linux.img; do
 done
 kdir=
 for d in /usr/lib/modules/*/; do
-    [[ -f ${d}pkgbase && $(<"${d}pkgbase") == linux ]] && kdir=$d
+    # The directory whose kernel is the one /boot will boot, not just the
+    # last in glob order (7.3.10 sorts before 7.3.6).
+    [[ -f ${d}pkgbase && $(<"${d}pkgbase") == linux ]] &&
+        cmp -s "${d}vmlinuz" /boot/vmlinuz-linux && kdir=$d
 done
-[[ -n $kdir ]] || skip "no module directory for the linux package"
+[[ -n $kdir ]] || skip "no linux module directory matches /boot/vmlinuz-linux"
 compgen -G "${kdir}updates/dkms/nvidia.ko*" >/dev/null ||
     skip "NVIDIA DKMS module missing for $(basename "$kdir")"
 
