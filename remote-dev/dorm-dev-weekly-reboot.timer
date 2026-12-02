@@ -1,0 +1,12 @@
+[Unit]
+Description=Weekly dorm-dev reboot (Sundays from 04:00)
+
+[Timer]
+# Retries every 30 minutes until 06:30 while the reboot is deferred. Not
+# Persistent: a missed run must never fire at boot.
+OnCalendar=Sun *-*-* 04,05,06:00,30:00
+AccuracySec=1min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

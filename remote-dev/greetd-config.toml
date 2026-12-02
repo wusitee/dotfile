@@ -1,8 +1,8 @@
 [terminal]
 vt = 1
 
-# Boot into the desktop so Sunshine has a session to stream. Hyprland blanks
-# the panel at start; it never locks the session.
+# Boot into the desktop so Sunshine has a session to stream. Hypridle dims an
+# idle panel's backlight; the session is never locked.
 [initial_session]
 command = "env DORM_DEV_AUTOLOGIN=1 /usr/bin/start-hyprland"
 user = "wste"

@@ -1,0 +1,6 @@
+[Unit]
+Description=Weekly dorm-dev reboot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/dorm-dev-weekly-reboot
