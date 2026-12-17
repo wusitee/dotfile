@@ -339,6 +339,7 @@ return function(options)
         else
             hl.exec_cmd("/home/wste/code/Dayline/.venv/bin/dayline ui")
             hl.exec_cmd("gammastep")
+            hl.exec_cmd("keepassxc")
         end
         hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
         hl.exec_cmd("hyprctl setcursor \"Breeze Dark\" 24")
