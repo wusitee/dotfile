@@ -478,12 +478,25 @@ removes the service registration without deleting projects, conversations or
 settings. Check with =t3 service status --base-dir ~/.t3=.
 
 The desktop wrapper selects =--password-store=gnome-libsecret= so Electron uses
-KeePassXC's enabled Secret Service under Hyprland. Keep the database exposing
-the default collection unlocked before launching T3. Without this selection,
-automatic detection can leave secure storage unavailable and prevent saving
-remote connections. Fully quit T3 and reopen it through the guarded launcher
-after changing this flag; opening another window does not restart Electron.
+KeePassXC's enabled Secret Service under Hyprland. =hypr/hyprland_common.lua=
+starts =keepassxc= on laptop Hyprland login (Hyprland does not run XDG
+=~/.config/autostart/*.desktop= entries); keep the database exposing the default
+collection unlocked before launching T3. Without this selection, automatic
+detection can leave secure storage unavailable and prevent saving remote
+connections. Fully quit T3 and reopen it through the guarded launcher after
+changing this flag; opening another window does not restart Electron.
 See [[https://www.electronjs.org/docs/latest/api/safe-storage][Electron's secure storage backends]].
+
+KWallet is disabled rather than uninstalled because packages such as Plasma,
+Okular, and CopyQ (=qtkeychain-qt6=) depend on it. KDE apps can otherwise start
+KWallet over D-Bus so its =ksecretd= claims =org.freedesktop.secrets=, leaving
+KeePassXC unable to take the name and causing T3 to fail to decrypt
+=~/.t3/userdata/connection-catalog.json= and show no remote environments.
+=kwallet/kwalletrc= is linked at =~/.config/kwalletrc= to disable both KWallet
+and its Secret Service API. If KWallet already holds the name, quit T3, run
+=pkill ksecretd; pkill kwalletd6=, restart and unlock KeePassXC, and confirm
+=busctl --user list | grep freedesktop.secrets= shows =keepassxc= before
+reopening T3.
 
 T3's =claudeAgent= provider has Binary path set to
 =/home/wste/dotfile/script/claude-guard.sh= in
@@ -746,6 +759,9 @@ Added on 2026-11-30: =agents/skills/= is linked to =~/.agents/skills=, and
 =~/.gemini/config/skills/=, =~/.claude/skills/=, =~/.pi/agent/skills/=, and
 =~/.copilot/skills/= without modifying =~/.claude/skills/synced/=.
 
+Added on 2026-12-17: =kwallet/kwalletrc= is linked to =~/.config/kwalletrc= as a
+single file.
+
 ** Validation
 There is no unified test suite. Use checks suited to the edited file:
 
@@ -809,6 +825,7 @@ manifest contains a compatibility pin for the exact target release commit.
 - =swaync/=, =starship/= - Notification center and shell prompt configuration
 - =gtk-3.0/= - GTK3 theme configuration
 - =gtk-4.0/= - GTK4 theme configuration
+- =kwallet/= - Disables KWallet so KeePassXC keeps the Secret Service
 - =script/= - Hyprland window switcher, sleep-inhibition helpers, shared agent skill linker, and dorm-dev clipboard sync
 - =systemd/user/= - On-demand lid sleep and idle hold services; OneDrive memory cap drop-in; dorm-dev clipboard sync
 - =dotfiles-huawei-wmi/= - Battery threshold restore hook and its installer
