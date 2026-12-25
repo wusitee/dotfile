@@ -143,6 +143,18 @@ environment → SSH. Projects, provider credentials, and agent work then stay on
 =dorm-dev=. User lingering is enabled for =wste= so user services keep running
 without a login.
 
+On =dorm-dev=, install [[file:../remote-dev/t3code-wait-mihomo.conf][the T3 service drop-in]] so T3 waits for the same
+Mihomo check before probing Claude and Codex. It retries every two seconds
+until the check passes. If startup times out, systemd retries the service.
+Run these commands from =~/dotfile= over SSH when no agents are working,
+since restarting T3 ends running sessions.
+#+begin_src bash
+install -Dm644 remote-dev/t3code-wait-mihomo.conf ~/.config/systemd/user/t3code.service.d/wait-mihomo.conf
+systemctl --user daemon-reload
+systemctl --user restart t3code.service
+systemctl --user status t3code.service
+#+end_src
+
 Run =~/dotfile/script/sync-agent-skills.sh= after pulling dotfiles updates on
 =dorm-dev= to link =agents/skills/= into =~/.agents/skills= and any installed
 harnesses (see [[file:computer.org][the system guide]]).
